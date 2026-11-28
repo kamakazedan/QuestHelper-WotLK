@@ -266,11 +266,14 @@ if QuestHelper:IsWrath32() then
 end
 
 function load_graph_links()
+  -- Where one end of a route is: nil where this client has no such zone, or nothing to place it with (its zone lists
+  -- changed by a client patch the zone data doesn't cover). That route is left out; asserting here stopped QuestHelper
+  -- loading at all.
   local function convert_coordinate(coord)
-    QuestHelper: Assert(coord[1] and coord[2] and coord[3])
-    QuestHelper: Assert(QuestHelper_ZoneLookup[coord[1]])
-    local c, x, y = QuestHelper.Astrolabe:GetAbsoluteContinentPosition(QuestHelper_ZoneLookup[coord[1]][1], QuestHelper_ZoneLookup[coord[1]][2], coord[2], coord[3])
-    QuestHelper: Assert(c)
+    local zone = coord[1] and QuestHelper_ZoneLookup[coord[1]]
+    if not (zone and coord[2] and coord[3]) then return end
+    local c, x, y = QuestHelper.Astrolabe:GetAbsoluteContinentPosition(zone[1], zone[2], coord[2], coord[3])
+    if not (c and x and y) then return end
     return {x = x, y = y, p = coord[1], c = c}
   end
 
@@ -279,13 +282,14 @@ function load_graph_links()
       if not v.level_limit or v.level_limit <= QuestHelper:PlayerLevel() then
         local src = convert_coordinate(v[1])
         local dst = convert_coordinate(v[2])
-        QuestHelper: Assert(src.x and dst.x)
-        src.map_desc = {QHFormat("WAYPOINT_REASON", QuestHelper_NameLookup[v[2][1]])}
-        dst.map_desc = {QHFormat("WAYPOINT_REASON", QuestHelper_NameLookup[v[1][1]])}
-        
-        local rev_cost = v[3]
-        if v[4] then rev_cost = nil end
-        QH_Graph_Plane_Makelink("static_route", src, dst, v[3], rev_cost) -- this couldn't possibly fail
+        if src and dst then
+          src.map_desc = {QHFormat("WAYPOINT_REASON", QuestHelper_NameLookup[v[2][1]])}
+          dst.map_desc = {QHFormat("WAYPOINT_REASON", QuestHelper_NameLookup[v[1][1]])}
+          
+          local rev_cost = v[3]
+          if v[4] then rev_cost = nil end
+          QH_Graph_Plane_Makelink("static_route", src, dst, v[3], rev_cost) -- this couldn't possibly fail
+        end
       end
     end
   end
@@ -303,10 +307,12 @@ function load_graph_links()
   for _, v in ipairs(static_zone_transitions) do
     local src = convert_coordinate({v[1], v[3], v[4]})
     local dst = convert_coordinate({v[1], v[3], v[4]})
-    dst.p = v[2]
-    src.map_desc = {QHFormat("WAYPOINT_REASON", QHFormat("ZONE_BORDER_SIMPLE", QuestHelper_NameLookup[v[2]]))}
-    dst.map_desc = {QHFormat("WAYPOINT_REASON", QHFormat("ZONE_BORDER_SIMPLE", QuestHelper_NameLookup[v[1]]))}
-    QH_Graph_Plane_Makelink("static_transition", src, dst, 0, 0)
+    if src and dst then
+      dst.p = v[2]
+      src.map_desc = {QHFormat("WAYPOINT_REASON", QHFormat("ZONE_BORDER_SIMPLE", QuestHelper_NameLookup[v[2]]))}
+      dst.map_desc = {QHFormat("WAYPOINT_REASON", QHFormat("ZONE_BORDER_SIMPLE", QuestHelper_NameLookup[v[1]]))}
+      QH_Graph_Plane_Makelink("static_transition", src, dst, 0, 0)
+    end
   end
   
   do

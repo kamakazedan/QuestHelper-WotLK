@@ -196,6 +196,18 @@ function Astrolabe:GetMapVirtualZones(zone)
   return {GetMapZones(zone)}
 end
 
+-- How many zones a continent's map has, counting any the game has no name for: GetMapZones gives those as nil, which
+-- a client patch's maps can be (the WDM patch's caves and starting areas, where its area names aren't the ones loaded).
+function Astrolabe:GetNumMapVirtualZones(zone)
+  for k, v in pairs(VirtualContinentIndexes) do
+    if v == zone then
+      return 1
+    end
+  end
+  
+  return select("#", GetMapZones(zone))
+end
+
 function Astrolabe:GetMapTexture(c, z)
   for k, v in pairs(VirtualContinentIndexes) do
     if v == c and z == 0 then
@@ -1079,10 +1091,13 @@ local function activate( newInstance, oldInstance )
 		
 		newInstance.ContinentList = Astrolabe:GetMapVirtualContinents();
     
+		-- Every zone of each continent by its map's name, as the game lists them. Only those before the first zone
+		-- without a name used to be: a client patch's maps without names (WDM's caves) left the zones after them under
+		-- the names shown for them, which match none of the zone data below, so nothing could be placed in them.
 		for C in pairs(newInstance.ContinentList) do
 			local zones = Astrolabe:GetMapVirtualZones(C);
 			newInstance.ContinentList[C] = zones;
-			for Z in ipairs(zones) do
+			for Z = 1, Astrolabe:GetNumMapVirtualZones(C) do
 				zones[Z] = Astrolabe:GetMapTexture(C, Z);
 			end
 		end
@@ -1870,6 +1885,78 @@ VirtualContinentIndexes = { -- Don't change values here, since programs might wa
 
 DongleStub:Register(Astrolabe, activate)
 
+-- The maps a client patch adds to the zone lists of Kalimdor and the Eastern Kingdoms, for those who run one: the WDM
+-- patch's caves, mines, dungeon entrances and starting areas, Hyjal and GM Island. Their sizes and places are worked
+-- out from the patch's WorldMapArea.dbc as the game's own zones' above are from the game's (each continent's left and
+-- top edges less the map's), so a position on one of them lands where it is. A client without the patch never lists
+-- them, and they go unused.
+local PatchMaps = {
+  [1] = { -- Kalimdor
+    Hyjal = { width = 3195.891, height = 2129.073, xOffset = 18205.753, yOffset = 6713.928, mapID = 616 }, -- Hyjal
+    GMIsland = { width = 828.000, height = 541.000, xOffset = 318.775, yOffset = -3725.176, mapID = 876 }, -- GM Island
+    ShadowglenStart = { width = 1450.001, height = 966.667, xOffset = 15575.108, yOffset = 1766.491, mapID = 6450 }, -- Shadowglen
+    ValleyofTrialsStart = { width = 1350.000, height = 900.000, xOffset = 20708.441, yOffset = 12799.824, mapID = 6451 }, -- Valley of Trials
+    CampNaracheStart = { width = 1766.668, height = 1177.082, xOffset = 16833.441, yOffset = 15376.908, mapID = 6452 }, -- Camp Narache
+    AmmenValeStart = { width = 1818.750, height = 1212.500, xOffset = 12281.294, yOffset = 6270.696, mapID = 6456 }, -- Ammen Vale
+    Ogrimmar1_ = { width = 362.090, height = 241.390, xOffset = 21230.745, yOffset = 10867.554, mapID = 6020 }, -- Orgrimmar
+    ShadowthreadCave2_ = { width = 480.000, height = 320.000, xOffset = 15926.775, yOffset = 1764.824, mapID = 6021 }, -- Shadowthread Cave
+    FelRock3_ = { width = 279.601, height = 186.400, xOffset = 15816.975, yOffset = 2588.124, mapID = 6022 }, -- Fel Rock
+    BanethilBarrowden4_ = { width = 230.010, height = 153.340, xOffset = 15381.770, yOffset = 2918.154, mapID = 6023 }, -- Ban'ethil Barrow Den
+    BanethilBarrowden5_ = { width = 380.010, height = 253.340, xOffset = 15331.770, yOffset = 2868.154, mapID = 6024 }, -- Ban'ethil Barrow Den
+    PalemaneRock6_ = { width = 350.010, height = 233.340, xOffset = 16486.770, yOffset = 15063.154, mapID = 6025 }, -- Palemane Rock
+    TheVentureCoMine7_ = { width = 741.000, height = 494.000, xOffset = 17884.775, yOffset = 14235.824, mapID = 6026 }, -- The Venture Co. Mine
+    BurningBladeCoven8_ = { width = 266.000, height = 177.333, xOffset = 21233.275, yOffset = 12794.324, mapID = 6027 }, -- Burning Blade Coven
+    TiragardeKeep10_ = { width = 125.001, height = 83.334, xOffset = 22119.274, yOffset = 13003.157, mapID = 6028 }, -- Tiragarde Keep
+    TiragardeKeep11_ = { width = 125.001, height = 83.334, xOffset = 22119.274, yOffset = 13003.157, mapID = 6029 }, -- Tiragarde Keep
+    SkullRock12_ = { width = 270.000, height = 180.000, xOffset = 21695.775, yOffset = 11219.324, mapID = 6030 }, -- Skull Rock
+    TwilightsRun13_ = { width = 252.510, height = 168.340, xOffset = 16905.520, yOffset = 18983.154, mapID = 6031 }, -- Twilight's Run
+    TheSlitheringScar14_ = { width = 382.500, height = 255.000, xOffset = 18050.525, yOffset = 20729.824, mapID = 6032 }, -- The Slithering Scar
+    TheNoxiousLair15_ = { width = 750.000, height = 500.000, xOffset = 19256.775, yOffset = 20439.824, mapID = 6033 }, -- The Noxious Lair
+    TheGapingChasm16_ = { width = 885.000, height = 590.000, xOffset = 20679.275, yOffset = 21699.824, mapID = 6034 }, -- The Gaping Chasm
+    CavernsofTime17_ = { width = 1107.510, height = 738.340, xOffset = 21230.520, yOffset = 20755.654, mapID = 6035 }, -- Caverns of Time
+    CavernsofTime18_ = { width = 1306.000, height = 870.667, xOffset = 20774.275, yOffset = 20836.491, mapID = 6036 }, -- Caverns of Time
+    DustwindCave19_ = { width = 258.000, height = 172.000, xOffset = 21689.275, yOffset = 11828.574, mapID = 6037 }, -- Dustwind Cave
+    WailingCavernsBarrens20_ = { width = 570.000, height = 380.000, xOffset = 18969.275, yOffset = 13289.824, mapID = 6038 }, -- Wailing Caverns
+    MaraudonOutside21_ = { width = 600.000, height = 400.000, xOffset = 13981.275, yOffset = 14049.824, mapID = 6039 }, -- Maraudon
+    MaraudonOutside22_ = { width = 560.020, height = 373.347, xOffset = 13901.765, yOffset = 13892.151, mapID = 6040 }, -- Maraudon
+    TidesHollow2_ = { width = 375.000, height = 250.000, xOffset = 10835.712, yOffset = 7306.530, mapID = 6042 }, -- Tides' Hollow
+    StillpineHold3_ = { width = 474.990, height = 316.660, xOffset = 11714.267, yOffset = 5675.700, mapID = 6043 }, -- Stillpine Hold
+  },
+  [2] = { -- Eastern Kingdoms
+    Northshire = { width = 968.750, height = 645.834, xOffset = 17984.467, yOffset = 19747.236, mapID = 6170 }, -- Northshire Valley
+    ColdridgeValley = { width = 964.583, height = 643.750, xOffset = 17192.800, yOffset = 17138.904, mapID = 6176 }, -- Coldridge Valley
+    DeathknellStart = { width = 1089.584, height = 727.083, xOffset = 16024.050, yOffset = 8905.571, mapID = 6454 }, -- Deathknell
+    SunstriderIsleStart = { width = 1600.000, height = 1066.667, xOffset = 21155.300, yOffset = 2743.022, mapID = 6455 }, -- Sunstrider Isle
+    Fargodeepmine1_ = { width = 240.000, height = 160.000, xOffset = 17890.217, yOffset = 20876.404, mapID = 6001 }, -- Fargodeep Mine
+    Fargodeepmine2_ = { width = 255.000, height = 170.000, xOffset = 17882.717, yOffset = 20886.404, mapID = 6002 }, -- Fargodeep Mine
+    EchoRidgeMine3_ = { width = 279.000, height = 186.000, xOffset = 18198.967, yOffset = 19676.404, mapID = 6003 }, -- Echo Ridge Mine
+    GoldCoastQuarry4_ = { width = 262.500, height = 175.000, xOffset = 16075.717, yOffset = 21606.404, mapID = 6004 }, -- Gold Coast Quarry
+    JangolodeMine5_ = { width = 277.000, height = 184.666, xOffset = 16601.467, yOffset = 20975.071, mapID = 6005 }, -- Jangolode Mine
+    ColdridgePass6_ = { width = 330.000, height = 220.000, xOffset = 17926.967, yOffset = 17196.404, mapID = 6006 }, -- Coldridge Pass
+    TheGrizzledDen7_ = { width = 505.500, height = 337.000, xOffset = 18139.217, yOffset = 16489.404, mapID = 6007 }, -- The Grizzled Den
+    FrostmaneHold8_ = { width = 341.883, height = 234.391, xOffset = 17323.906, yOffset = 16661.190, mapID = 6008 }, -- Frostmane Hold
+    FrostmaneHovel9_ = { width = 266.490, height = 177.660, xOffset = 17663.722, yOffset = 17622.074, mapID = 6009 }, -- Frostmane Hovel
+    GnomereganEntrance10_ = { width = 730.487, height = 467.232, xOffset = 17089.038, yOffset = 15939.291, mapID = 6010 }, -- Gnomeregan
+    GolBolarQuarry11_ = { width = 374.010, height = 249.340, xOffset = 19714.962, yOffset = 16663.234, mapID = 6011 }, -- Gol'Bolar Quarry
+    NightWebsHollow12_ = { width = 220.000, height = 146.667, xOffset = 16151.967, yOffset = 9053.071, mapID = 6012 }, -- Night Web's Hollow
+    ScarletMonasteryEntrance13_ = { width = 204.990, height = 136.660, xOffset = 18831.972, yOffset = 8227.574, mapID = 6013 }, -- Scarlet Monastery
+    BlackrockMountain14_ = { width = 712.500, height = 475.000, xOffset = 18933.217, yOffset = 18501.404, mapID = 6014 }, -- Blackrock Mountain
+    BlackrockMountain15_ = { width = 255.000, height = 170.000, xOffset = 19316.967, yOffset = 18656.404, mapID = 6015 }, -- Blackrock Mountain
+    BlackrockMountain16_ = { width = 760.024, height = 506.683, xOffset = 18799.453, yOffset = 18263.063, mapID = 6016 }, -- Blackrock Mountain
+    DeadminesWestfall17_ = { width = 450.000, height = 300.000, xOffset = 16379.467, yOffset = 22231.404, mapID = 6017 }, -- The Deadmines
+    Uldaman18_ = { width = 562.500, height = 375.000, xOffset = 20920.717, yOffset = 17131.404, mapID = 6018 }, -- Uldaman
+    JasperlodeMine19_ = { width = 323.250, height = 215.500, xOffset = 18617.842, yOffset = 20161.404, mapID = 6019 }, -- Jasperlode Mine
+    AmaniCatacombs1_ = { width = 300.000, height = 200.000, xOffset = 22951.966, yOffset = 5866.355, mapID = 6041 }, -- Amani Catacombs
+  },
+}
+for continent, maps in pairs(PatchMaps) do
+	local zoneData = WorldMapSize[continent].zoneData;
+	for mapName, data in pairs(maps) do
+		if not zoneData[mapName] then zoneData[mapName] = data; end
+	end
+end
+PatchMaps = nil;
+
 local zeroData;
 zeroData = { xOffset = 0, height = 0, yOffset = 0, width = 0, __index = function() return zeroData end };
 setmetatable(zeroData, zeroData);
@@ -1880,7 +1967,7 @@ for continent, zones in pairs(Astrolabe.ContinentList) do
 	for index, mapName in pairs(zones) do
 		if not ( mapData.zoneData[mapName] ) then
 			--WE HAVE A PROBLEM!!!
-			ChatFrame1:AddMessage("Astrolabe is missing data for "..select(index, GetMapZones(continent))..".");
+			ChatFrame1:AddMessage("Astrolabe is missing data for "..(select(index, GetMapZones(continent)) or mapName)..".");
 			mapData.zoneData[mapName] = zeroData;
 		end
 		mapData[index] = mapData.zoneData[mapName];

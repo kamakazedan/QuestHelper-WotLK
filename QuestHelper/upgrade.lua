@@ -289,6 +289,63 @@ QuestHelper_RestrictedZones = { -- Everything defaults to "nil"
   [78] = 1,
 }
 
+-- The zone each map a client patch adds to the zone lists is in, by their maps' names (as the IndexLookup above): the
+-- WDM patch's caves, mines, dungeon entrances and starting areas, from its WorldMapArea.dbc. Where the game shows one
+-- (you're in the cave), QuestHelper counts it as that zone. Hyjal and GM Island aren't in any.
+QuestHelper_PatchMapZones = {
+  Northshire = "Elwynn", -- Northshire Valley
+  ColdridgeValley = "DunMorogh", -- Coldridge Valley
+  ShadowglenStart = "Teldrassil", -- Shadowglen
+  ValleyofTrialsStart = "Durotar", -- Valley of Trials
+  CampNaracheStart = "Mulgore", -- Camp Narache
+  DeathknellStart = "Tirisfal", -- Deathknell
+  SunstriderIsleStart = "EversongWoods", -- Sunstrider Isle
+  AmmenValeStart = "AzuremystIsle", -- Ammen Vale
+  Fargodeepmine1_ = "Elwynn", -- Fargodeep Mine
+  Fargodeepmine2_ = "Elwynn", -- Fargodeep Mine
+  EchoRidgeMine3_ = "Elwynn", -- Echo Ridge Mine
+  GoldCoastQuarry4_ = "Westfall", -- Gold Coast Quarry
+  JangolodeMine5_ = "Westfall", -- Jangolode Mine
+  ColdridgePass6_ = "DunMorogh", -- Coldridge Pass
+  TheGrizzledDen7_ = "DunMorogh", -- The Grizzled Den
+  FrostmaneHold8_ = "DunMorogh", -- Frostmane Hold
+  FrostmaneHovel9_ = "DunMorogh", -- Frostmane Hovel
+  GnomereganEntrance10_ = "DunMorogh", -- Gnomeregan
+  GolBolarQuarry11_ = "DunMorogh", -- Gol'Bolar Quarry
+  NightWebsHollow12_ = "Tirisfal", -- Night Web's Hollow
+  ScarletMonasteryEntrance13_ = "Tirisfal", -- Scarlet Monastery
+  BlackrockMountain14_ = "BurningSteppes", -- Blackrock Mountain
+  BlackrockMountain15_ = "BurningSteppes", -- Blackrock Mountain
+  BlackrockMountain16_ = "BurningSteppes", -- Blackrock Mountain
+  DeadminesWestfall17_ = "Westfall", -- The Deadmines
+  Uldaman18_ = "Badlands", -- Uldaman
+  JasperlodeMine19_ = "Elwynn", -- Jasperlode Mine
+  Ogrimmar1_ = "Ogrimmar", -- Orgrimmar
+  ShadowthreadCave2_ = "Teldrassil", -- Shadowthread Cave
+  FelRock3_ = "Teldrassil", -- Fel Rock
+  BanethilBarrowden4_ = "Teldrassil", -- Ban'ethil Barrow Den
+  BanethilBarrowden5_ = "Teldrassil", -- Ban'ethil Barrow Den
+  PalemaneRock6_ = "Mulgore", -- Palemane Rock
+  TheVentureCoMine7_ = "Mulgore", -- The Venture Co. Mine
+  BurningBladeCoven8_ = "Durotar", -- Burning Blade Coven
+  TiragardeKeep10_ = "Durotar", -- Tiragarde Keep
+  TiragardeKeep11_ = "Durotar", -- Tiragarde Keep
+  SkullRock12_ = "Durotar", -- Skull Rock
+  TwilightsRun13_ = "Silithus", -- Twilight's Run
+  TheSlitheringScar14_ = "UngoroCrater", -- The Slithering Scar
+  TheNoxiousLair15_ = "Tanaris", -- The Noxious Lair
+  TheGapingChasm16_ = "Tanaris", -- The Gaping Chasm
+  CavernsofTime17_ = "Tanaris", -- Caverns of Time
+  CavernsofTime18_ = "Tanaris", -- Caverns of Time
+  DustwindCave19_ = "Durotar", -- Dustwind Cave
+  WailingCavernsBarrens20_ = "Barrens", -- Wailing Caverns
+  MaraudonOutside21_ = "Desolace", -- Maraudon
+  MaraudonOutside22_ = "Desolace", -- Maraudon
+  AmaniCatacombs1_ = "Ghostlands", -- Amani Catacombs
+  TidesHollow2_ = "AzuremystIsle", -- Tides' Hollow
+  StillpineHold3_ = "AzuremystIsle", -- Stillpine Hold
+}
+
 local next_index = 1
 for i, j in pairs(QuestHelper_IndexLookup) do next_index = math.max(next_index, j[1]+1) end
 
@@ -337,6 +394,33 @@ function QuestHelper_BuildZoneLookup()
           
           QuestHelper_ZoneLookup[name] = pair
           QuestHelper_ZoneLookup[index] = pair
+        end
+      end
+      
+      -- Where this client has each zone. A client patch can add maps to the zone lists (the WDM patch's caves,
+      -- starting areas, Hyjal and GM Island), and the zones after them move along, so each zone's place is read from
+      -- the game by its map's name, as Astrolabe found them; the places above stand only for a continent the game
+      -- gave no list of. A map a patch adds inside a zone counts as that zone, so you're placed there in its caves.
+      local lists = QuestHelper.Astrolabe and QuestHelper.Astrolabe.ContinentList
+      for c = 1, 4 do
+        local maps, known = lists and lists[c], QuestHelper_IndexLookup[c]
+        if type(maps) == "table" and known then
+          local here, found = {[0] = known[0]}, 0
+          for z, map in pairs(maps) do
+            local entry = original_lookup[map]
+            if type(z) == "number" and z > 0 and entry and entry[2] == c and entry[3] > 0 then
+              local pair, name = {c, z}, QuestHelper_NameLookup[entry[1]]
+              here[z], found = entry[1], found + 1
+              QuestHelper_ZoneLookup[entry[1]] = pair
+              if name then QuestHelper_ZoneLookup[name] = pair end
+            end
+          end
+          for z, map in pairs(maps) do
+            local zone = type(z) == "number" and z > 0 and not here[z] and QuestHelper_PatchMapZones[map]
+            local entry = zone and original_lookup[zone]
+            if entry and entry[2] == c then here[z] = entry[1] end
+          end
+          if found > 0 then QuestHelper_IndexLookup[c] = here end
         end
       end
       
